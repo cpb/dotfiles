@@ -1,0 +1,34 @@
+# Host Caddyfile for the laptop's Caddy — the canonical /etc/caddy/Caddyfile.
+#
+# Homebrew's service (`sudo brew services start caddy`) runs `caddy run --config
+# /usr/local/etc/Caddyfile`, a one-line shim that imports this file; the arch
+# tls/ pull chain (homelab-management-plane#171) reloads THIS path after it
+# installs a renewed pair at /etc/ssl/cpb-ca/, then verifies the served leaf on
+# 127.0.0.1:443. bin/install symlinks this file there (one sudo; /etc/caddy is
+# root's).
+#
+# It holds no named sites: every site is a numbered file under caddy.d/ (one
+# per service, symlinked from that service's repository) loaded in numeric
+# order. Same-address blocks merge — Caddy's directive order applies inside,
+# not import order — so give each service its own name and prefix rather than
+# relying on one file overriding another.
+{
+	# The only inbound surface is :443. Without this, Caddy also binds :80 to
+	# redirect to HTTPS.
+	auto_https disable_redirects
+}
+
+# Default refuse. Caddy answers a request whose Host matches no site with an
+# empty 200, which is not the refusal the services behind it intend (Pi Roam
+# admits a non-loopback request only for a listed Host). Named sites sort
+# ahead of this catch-all, so a listed name never lands here.
+:443 {
+	respond 403
+}
+
+import /usr/local/etc/caddy.d/*.caddyfile
+# Ownership (homelab-docs#116, cpb/pi-roam): this is LAPTOP policy, not any one
+# service's. Each service keeps its numbered file in its own repository and
+# symlinks it into /usr/local/etc/caddy.d/ (user-writable, no sudo). This file is
+# the only caddy piece that needs sudo to install, once per laptop:
+#   sudo ln -s ~/.dotfiles/etc/caddy/Caddyfile /etc/caddy/Caddyfile
